@@ -34,6 +34,8 @@
     "licenses/golang.org_x_text/PATENTS",
     "main.go",
     "main_test.go",
+    "notifications.go",
+    "notifications_test.go",
     "status.go"
   ]
 }
