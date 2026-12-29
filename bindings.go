@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 type mqttCredentials struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
+	ClientID string `json:"-"`
 }
 
 // decodeObject accepts the two platform representations, rejecting null and arrays.
@@ -43,7 +45,9 @@ func validSource(id string) bool {
 // since the incoming protocol carries no tenant identity.
 func boundCredentials(raw json.RawMessage, id string) (mqttCredentials, error) {
 	var accesses []struct {
-		Devices []struct {
+		TenantID string `json:"tenant_id"`
+		Devices  []struct {
+			ID             string          `json:"id"`
 			DeviceNumber   string          `json:"device_number"`
 			ProtocolConfig json.RawMessage `json:"protocol_config"`
 			Voucher        json.RawMessage `json:"voucher"`
@@ -53,6 +57,7 @@ func boundCredentials(raw json.RawMessage, id string) (mqttCredentials, error) {
 		return mqttCredentials{}, err
 	}
 	var found json.RawMessage
+	var tenantID, deviceID string
 	matches := 0
 	for _, access := range accesses {
 		for _, device := range access.Devices {
@@ -81,6 +86,7 @@ func boundCredentials(raw json.RawMessage, id string) (mqttCredentials, error) {
 			}
 			matches++
 			found = device.Voucher
+			tenantID, deviceID = access.TenantID, device.ID
 		}
 	}
 	if matches != 1 {
@@ -90,5 +96,21 @@ func boundCredentials(raw json.RawMessage, id string) (mqttCredentials, error) {
 	if decodeObject(found, &credentials) != nil || credentials.Username == "" {
 		return mqttCredentials{}, fmt.Errorf("bound device has no MQTT credentials")
 	}
+	clientID, err := bindingClientID(tenantID, deviceID)
+	if err != nil {
+		return mqttCredentials{}, err
+	}
+	credentials.ClientID = clientID
 	return credentials, nil
+}
+
+// ClientIDs contain no voucher material. Domain-separated hashes retain stable
+// ownership for a platform binding while changing on tenant/device replacement.
+func bindingClientID(tenantID, deviceID string) (string, error) {
+	if strings.TrimSpace(deviceID) != "" {
+		identity, _ := json.Marshal([]string{tenantID, deviceID})
+		digest := sha256.Sum256(identity)
+		return "gb26875-d-" + hex.EncodeToString(digest[:]), nil
+	}
+	return "", fmt.Errorf("platform device id is required for MQTT client identity")
 }

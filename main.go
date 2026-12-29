@@ -215,7 +215,7 @@ func (c *connector) accept(ctx context.Context, p Packet) error {
 }
 
 func (c *connector) publish(ctx context.Context, id string, values map[string]any) error {
-	username, password := "", ""
+	username, password, clientID := "", "", ""
 	if c.info.BackendURL != "" {
 		raw, err := c.platform.ServiceAccessList(ctx)
 		if err != nil {
@@ -225,7 +225,7 @@ func (c *connector) publish(ctx context.Context, id string, values map[string]an
 		if err != nil {
 			return err
 		}
-		username, password = credentials.Username, credentials.Password
+		username, password, clientID = credentials.Username, credentials.Password, credentials.ClientID
 	} else {
 		slog.Info("frame received in local replay mode", "device", id, "keys", len(values))
 		return nil
@@ -237,7 +237,7 @@ func (c *connector) publish(ctx context.Context, id string, values map[string]an
 	if err != nil {
 		return err
 	}
-	opts := mqtt.NewClientOptions().AddBroker(c.info.MQTTBroker).SetClientID("gb26875-" + id).SetUsername(username).SetPassword(password).SetConnectTimeout(5 * time.Second).SetAutoReconnect(false)
+	opts := mqtt.NewClientOptions().AddBroker(c.info.MQTTBroker).SetClientID(clientID).SetUsername(username).SetPassword(password).SetConnectTimeout(5 * time.Second).SetAutoReconnect(false)
 	client := mqtt.NewClient(opts)
 	tok := client.Connect()
 	if !tok.WaitTimeout(8 * time.Second) {

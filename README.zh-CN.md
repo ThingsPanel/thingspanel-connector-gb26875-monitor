@@ -36,7 +36,7 @@ TCP_LISTEN_ADDR=127.0.0.1:9500 ./gb26875-monitor
 |TP_PLUGIN_RUNTIME_TOKEN|平台托管运行身份|
 |TP_MQTT_BROKER|设备遥测MQTT地址|
 
-接入点凭据对象可使用 `{}`。接收端口以进程环境变量为准，表单中的监听地址和最大帧大小仅展示当前默认值，不会动态重配端口或帧上限。装置先发送报文，再在平台发现并绑定对应源地址。发现结果的 protocol_config 显式携带 remote_id。插件每条新报文读取当前接入点绑定列表，优先从 protocol_config 的 device_number 或 remote_id 匹配报文源地址；protocol_config 和 voucher 均支持对象或JSON字符串。旧绑定仅在设备号本身是6字节源地址时兼容，svc- 平台设备号不会作为上游地址。使用匹配设备的 MQTT 凭据向 `devices/telemetry` 发布。绑定缺失时不上报且允许同报文稍后重试。重复绑定同一源地址会拒绝发布。设备和接入点通知通过 SDK 的 `/api/v1/plugin/notification` 或兼容路径 `/api/v1/notify/event` 接收，成功返回确认并清理去重缓存，使绑定变更后相同报文可以重试。
+接入点凭据对象可使用 `{}`。接收端口以进程环境变量为准，表单中的监听地址和最大帧大小仅展示当前默认值，不会动态重配端口或帧上限。装置先发送报文，再在平台发现并绑定对应源地址。发现结果的 protocol_config 显式携带 remote_id。插件每条新报文读取当前接入点绑定列表，优先从 protocol_config 的 device_number 或 remote_id 匹配报文源地址；protocol_config 和 voucher 均支持对象或JSON字符串。旧绑定仅在设备号本身是6字节源地址时兼容，svc- 平台设备号不会作为上游地址。使用匹配设备的 MQTT 凭据向 `devices/telemetry` 发布。绑定缺失时不上报且允许同报文稍后重试。重复绑定同一源地址会拒绝发布。MQTT ClientID 由当前接入点的租户 ID 与已匹配设备的 `id` 生成稳定摘要，重建平台设备后随设备 ID 改变，避免继承旧设备的授权归属。摘要不含设备凭据。平台接口缺少已匹配设备的 `id` 时明确拒绝 MQTT 上报，需使用返回真实设备 ID 的平台接口。设备和接入点通知通过 SDK 的 `/api/v1/plugin/notification` 或兼容路径 `/api/v1/notify/event` 接收，成功返回确认并清理去重缓存，使绑定变更后相同报文可以重试。
 
 
 ## 遥测字段
