@@ -14,8 +14,11 @@ var _ sdk.NotificationHandler = (*connector)(nil)
 // dedup allows the transmitter to retry an identical packet after re-binding.
 // Discovery stays populated because it describes observed upstream transmitters.
 func (c *connector) OnEvent(_ context.Context, _ sdk.EventNotification) error {
+	c.workflowMu.Lock()
+	defer c.workflowMu.Unlock()
 	c.mu.Lock()
 	c.events = make(map[string]time.Time)
+	c.transmitterStates = nil
 	c.mu.Unlock()
 	return nil
 }

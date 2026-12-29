@@ -2,11 +2,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: gb26875-monitor
-  displayName: "GB/T 26875 只读监视"
+  displayName: "消防传输装置监视与接收确认"
   connectorKey: gb26875-monitor
-  version: "0.1.0"
+  version: "1.1.0"
 spec:
-  image: gb26875-monitor:0.1.0
+  image: ghcr.io/thingspanel/thingspanel-connector-gb26875-monitor:1.1.0
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/gb26875-monitor/"

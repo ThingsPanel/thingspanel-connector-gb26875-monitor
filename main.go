@@ -130,11 +130,14 @@ func ReadPackets(r io.Reader, fn func(Packet) error) error {
 }
 
 type connector struct {
-	info     sdk.ConnectorInfo
-	platform *sdk.PlatformClient
-	mu       sync.Mutex
-	seen     map[string]time.Time
-	events   map[string]time.Time
+	workflowMu        sync.Mutex
+	transmitterStates map[string]transmitterSnapshot
+	confirmUploads    bool
+	info              sdk.ConnectorInfo
+	platform          *sdk.PlatformClient
+	mu                sync.Mutex
+	seen              map[string]time.Time
+	events            map[string]time.Time
 }
 
 func (c *connector) FormConfig(context.Context) (sdk.FormConfig, error) {
@@ -181,6 +184,8 @@ func dedupKey(p Packet) string {
 }
 
 func (c *connector) accept(ctx context.Context, p Packet) error {
+	c.workflowMu.Lock()
+	defer c.workflowMu.Unlock()
 	id := sourceID(p.Source)
 	key := dedupKey(p)
 	now := time.Now()
@@ -205,11 +210,18 @@ func (c *connector) accept(ctx context.Context, p Packet) error {
 	c.mu.Unlock()
 	values := map[string]any{"source": id, "target": sourceID(p.Target), "serial": p.Serial, "action_code": p.Action, "protocol_major": p.Version[0], "protocol_minor": p.Version[1], "device_time_raw_hex": hex.EncodeToString(p.Time[:]), "app_data_hex": hex.EncodeToString(p.AppData), "read_only": true}
 	addStatus(p, values)
+	next, advance := c.addRecovery(p, values)
 	if err := c.publish(ctx, id, values); err != nil {
 		c.mu.Lock()
 		delete(c.events, key)
 		c.mu.Unlock()
 		return err
+	}
+	if advance {
+		if c.transmitterStates == nil {
+			c.transmitterStates = map[string]transmitterSnapshot{}
+		}
+		c.transmitterStates[id] = next
 	}
 	return nil
 }
@@ -273,7 +285,7 @@ func (c *connector) serve(ctx context.Context, addr string) error {
 		go func(conn net.Conn) {
 			defer conn.Close()
 			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
-			e := ReadPackets(conn, func(p Packet) error { return c.accept(ctx, p) })
+			e := ReadPackets(conn, func(p Packet) error { return c.onPacket(ctx, conn, p) })
 			if e != nil {
 				slog.Warn("connection ended", "remote", conn.RemoteAddr(), "err", e)
 			}
@@ -293,7 +305,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	c := &connector{info: info, platform: sdk.NewPlatformClient(info, nil), seen: map[string]time.Time{}, events: map[string]time.Time{}}
+	c := &connector{confirmUploads: os.Getenv("GB26875_CONFIRM_UPLOADS") == "true", info: info, platform: sdk.NewPlatformClient(info, nil), seen: map[string]time.Time{}, events: map[string]time.Time{}}
 	go func() {
 		if err := c.serve(ctx, addr); err != nil && ctx.Err() == nil {
 			slog.Error("TCP listener stopped", "err", err)
