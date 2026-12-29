@@ -1,0 +1,25 @@
+apiVersion: device-connector/v1alpha1
+kind: DeviceConnectorManifest
+metadata:
+  name: gb26875-monitor
+  displayName: "GB/T 26875 只读监视"
+  connectorKey: gb26875-monitor
+  version: "0.1.0"
+spec:
+  image: gb26875-monitor:0.1.0
+  httpPort: 9001
+  healthCheckPath: /health
+  mqttTopicPrefix: "plugin/gb26875-monitor/"
+  deviceTypeSupport: gateway
+  httpCallbacksEnabled: true
+  additionalInfo:
+    integration_kind: protocol
+    read_only: true
+  envVars:
+    LOG_LEVEL: "info"
+    TCP_LISTEN_ADDR: ":9500"
+  resources:
+    cpuRequest: "100m"
+    memoryRequest: "64Mi"
+    cpuLimit: "500m"
+    memoryLimit: "256Mi"
