@@ -155,7 +155,7 @@ func (c *connector) ListDevices(_ context.Context, req sdk.DeviceListRequest) (s
 	sort.Strings(ids)
 	all := make([]sdk.DiscoveredDevice, 0, len(ids))
 	for _, id := range ids {
-		all = append(all, sdk.DiscoveredDevice{DeviceName: "消防传输装置 " + id, DeviceNumber: id, Description: "GB/T 26875.3 envelope; read-only status", ProtocolConfig: `{"read_only":true}`})
+		all = append(all, sdk.DiscoveredDevice{DeviceName: "消防传输装置 " + id, DeviceNumber: id, Description: "GB/T 26875.3 envelope; read-only status", ProtocolConfig: fmt.Sprintf(`{"read_only":true,"remote_id":%q}`, id)})
 	}
 	page, size := req.Page, req.PageSize
 	if page < 1 {
@@ -221,36 +221,11 @@ func (c *connector) publish(ctx context.Context, id string, values map[string]an
 		if err != nil {
 			return err
 		}
-		var accesses []struct {
-			Devices []struct {
-				DeviceNumber string `json:"device_number"`
-				Voucher      string `json:"voucher"`
-			} `json:"devices"`
-		}
-		if err = json.Unmarshal(raw, &accesses); err != nil {
+		credentials, err := boundCredentials(raw, id)
+		if err != nil {
 			return err
 		}
-		var d struct {
-			Voucher string `json:"voucher"`
-		}
-		for _, access := range accesses {
-			for _, device := range access.Devices {
-				if device.DeviceNumber == id {
-					if d.Voucher != "" {
-						return fmt.Errorf("source bound more than once")
-					}
-					d.Voucher = device.Voucher
-				}
-			}
-		}
-		var v struct {
-			Username string `json:"username"`
-			Password string `json:"password"`
-		}
-		if err = json.Unmarshal([]byte(d.Voucher), &v); err != nil || v.Username == "" {
-			return fmt.Errorf("bound device has no MQTT credentials")
-		}
-		username, password = v.Username, v.Password
+		username, password = credentials.Username, credentials.Password
 	} else {
 		slog.Info("frame received in local replay mode", "device", id, "keys", len(values))
 		return nil

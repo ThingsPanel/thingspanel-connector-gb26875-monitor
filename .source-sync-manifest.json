@@ -6,6 +6,8 @@
     "NOTICE.md",
     "README.md",
     "README.zh-CN.md",
+    "bindings.go",
+    "bindings_test.go",
     "device-connector.yaml",
     "go.mod",
     "go.sum",
